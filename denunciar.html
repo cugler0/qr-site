@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Denunciar um QR code — QR Dinâmico</title>
+<link rel="stylesheet" href="estilo.css">
+<style>textarea{width:100%;padding:11px 12px;border:1px solid var(--borda);border-radius:10px;font-size:15px;font-family:inherit;min-height:120px}footer{text-align:center;color:var(--cinza);font-size:13px;padding:30px 20px}</style>
+</head>
+<body>
+<div class="topo"><div class="in"><a class="marca" href="index.html"><span>QR</span> Dinâmico</a></div></div>
+<div class="wrap" style="max-width:560px">
+  <div class="card">
+    <h1 style="margin-top:0;font-size:24px">Denunciar um QR code</h1>
+    <p class="muted">Encontrou um QR code nosso levando para golpe, página falsa, vírus ou conteúdo ilegal? Conte para a gente. A análise é feita o quanto antes e o QR pode ser desativado na hora.</p>
+    <form id="f">
+      <label for="cod">Link ou código do QR code</label>
+      <input id="cod" required placeholder="Ex.: https://qrd.automatikai.cloud/abc123">
+      <label for="mot">O que está errado?</label>
+      <textarea id="mot" required minlength="5" maxlength="2000" placeholder="Ex.: leva para uma página falsa de banco pedindo senha"></textarea>
+      <label for="cont">Seu contato (opcional)</label>
+      <input id="cont" maxlength="200" placeholder="E-mail ou WhatsApp, se quiser retorno">
+      <div class="linha-btn"><button class="btn" style="width:100%" type="submit">Enviar denúncia</button></div>
+      <div id="msg" class="msg" role="status"></div>
+    </form>
+    <p class="muted" style="font-size:13px">Se você caiu em um golpe, registre também um boletim de ocorrência e avise seu banco.</p>
+  </div>
+</div>
+<footer id="rodape"></footer>
+<script src="config.js"></script>
+<script src="empresa.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+if (qs.get('c')) document.getElementById('cod').value = qs.get('c');
+document.getElementById('f').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button'), msg = document.getElementById('msg');
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Enviando...';
+  try {
+    const r = await fetch(window.QR_CONFIG.API, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acao: 'denunciar', codigo: cod.value.trim(), motivo: mot.value.trim(), contato: cont.value.trim() }) });
+    const j = await r.json();
+    msg.className = 'msg ' + (j.ok ? 'ok' : 'erro');
+    msg.textContent = j.ok ? j.mensagem : (j.erro || 'Erro, tente de novo.');
+    if (j.ok) e.target.reset();
+  } catch (err) { msg.className = 'msg erro'; msg.textContent = 'Sem conexão com o servidor.'; }
+  btn.disabled = false;
+};
+</script>
+</body>
+</html>

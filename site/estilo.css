@@ -1,0 +1,28 @@
+:root{--cor:#2563eb;--cor2:#1d4ed8;--fundo:#f5f6f8;--texto:#1f2430;--cinza:#6b7280;--borda:#e5e7eb;--ok:#16a34a;--erro:#dc2626}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fundo);color:var(--texto);line-height:1.5}
+a{color:var(--cor)}
+.topo{background:#fff;border-bottom:1px solid var(--borda)}
+.topo .in{max-width:1000px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.marca{font-weight:800;font-size:20px;text-decoration:none;color:var(--texto)}
+.marca span{color:var(--cor)}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 20px}
+.btn{display:inline-block;border:0;border-radius:10px;padding:11px 18px;font-size:15px;font-weight:600;cursor:pointer;background:var(--cor);color:#fff;text-decoration:none;text-align:center}
+.btn:hover{background:var(--cor2)}
+.btn:disabled{opacity:.6;cursor:wait}
+.btn.sec{background:#fff;color:var(--texto);border:1px solid var(--borda)}
+.btn.sec:hover{background:#f3f4f6}
+.btn.peq{padding:7px 12px;font-size:13px;border-radius:8px}
+.btn.perigo{background:#fff;color:var(--erro);border:1px solid #fecaca}
+.card{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:20px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+input{width:100%;padding:11px 12px;border:1px solid var(--borda);border-radius:10px;font-size:15px;background:#fff}
+input:focus{outline:2px solid #bfdbfe;border-color:var(--cor)}
+.msg{margin-top:12px;font-size:14px;min-height:20px}
+.msg.ok{color:var(--ok)}.msg.erro{color:var(--erro)}
+.muted{color:var(--cinza);font-size:14px}
+.oculto{display:none!important}
+.modal-fundo{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal{background:#fff;border-radius:14px;padding:22px;width:100%;max-width:440px;max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 6px}
+.linha-btn{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}

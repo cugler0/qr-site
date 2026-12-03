@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QR Dinâmico — QR code que você edita depois de imprimir</title>
+<meta name="description" content="Crie QR codes dinâmicos: troque o link quando quiser sem reimprimir e veja quantas pessoas escanearam.">
+<link rel="stylesheet" href="estilo.css">
+<style>
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:32px;align-items:center;padding:40px 0 20px}
+.hero h1{font-size:40px;line-height:1.15;margin:0 0 14px}
+.hero h1 span{color:var(--cor)}
+.hero p{font-size:18px;color:var(--cinza);margin:0 0 22px}
+.beneficios{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:40px 0}
+.beneficios .card h3{margin:0 0 6px;font-size:17px}
+.beneficios .card p{margin:0;color:var(--cinza);font-size:15px}
+.preco{text-align:center;margin:30px 0 50px}
+.preco .valor{font-size:38px;font-weight:800}
+.abas{display:flex;gap:6px;margin-bottom:6px}
+.abas button{flex:1;border:0;background:#f3f4f6;padding:10px;border-radius:10px;font-weight:600;cursor:pointer;font-size:14px}
+.abas button.ativa{background:var(--cor);color:#fff}
+footer{text-align:center;color:var(--cinza);font-size:13px;padding:30px 0}
+@media(max-width:800px){.hero{grid-template-columns:1fr}.hero h1{font-size:30px}.beneficios{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="topo"><div class="in">
+  <a class="marca" href="index.html"><span>QR</span> Dinâmico</a>
+  <a class="btn sec peq" href="painel.html">Entrar</a>
+</div></div>
+
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <h1>O QR code que você <span>muda depois de imprimir</span></h1>
+      <p>Imprimiu o QR no cardápio, no panfleto ou na embalagem e o link mudou? Aqui você troca o destino em segundos, sem reimprimir nada, e ainda vê quantas pessoas escanearam.</p>
+      <a class="btn" href="#cadastro">Testar grátis por 7 dias</a>
+      <p class="muted" style="font-size:14px;margin-top:10px">Sem cartão de crédito para testar.</p>
+    </div>
+
+    <div class="card" id="cadastro">
+      <div class="abas">
+        <button id="abaCriar" class="ativa" type="button">Criar conta</button>
+        <button id="abaEsqueci" type="button">Esqueci minha chave</button>
+      </div>
+
+      <form id="formCriar">
+        <label for="nome">Seu nome</label>
+        <input id="nome" required maxlength="80" autocomplete="name">
+        <label for="email">E-mail</label>
+        <input id="email" type="email" required autocomplete="email">
+        <label for="whats">WhatsApp</label>
+        <input id="whats" type="tel" required placeholder="(67) 99999-9999" autocomplete="tel">
+        <div class="linha-btn"><button class="btn" style="width:100%" type="submit">Criar conta grátis</button></div>
+        <p class="muted" style="font-size:13px;margin:10px 0 0">Você recebe por e-mail uma chave de acesso para entrar no painel.</p>
+      </form>
+
+      <form id="formEsqueci" class="oculto">
+        <label for="email2">E-mail da conta</label>
+        <input id="email2" type="email" required autocomplete="email">
+        <div class="linha-btn"><button class="btn" style="width:100%" type="submit">Reenviar minha chave</button></div>
+      </form>
+
+      <div id="msg" class="msg" role="status"></div>
+    </div>
+  </section>
+
+  <section class="beneficios">
+    <div class="card"><h3>Troque o link quando quiser</h3><p>O QR impresso continua o mesmo. Você só muda para onde ele leva: site, WhatsApp, Instagram, cardápio, PDF ou promoção.</p></div>
+    <div class="card"><h3>Saiba quem escaneou</h3><p>Veja quantas leituras cada QR teve por dia e de quais aparelhos, para saber qual material dá mais resultado.</p></div>
+    <div class="card"><h3>Pause quando precisar</h3><p>Promoção acabou? Desative o QR com um clique ou mande para outra página.</p></div>
+  </section>
+
+  <section class="preco">
+    <p class="muted">Plano único, QR codes ilimitados*</p>
+    <div class="valor"><span id="preco"></span><span style="font-size:18px;color:var(--cinza)">/mês</span></div>
+    <p class="muted">7 dias grátis. Cancele quando quiser. *até 200 QR codes por conta.</p>
+    <a class="btn" href="#cadastro">Começar agora</a>
+  </section>
+</div>
+
+<footer>
+  <span id="nomeRodape"></span> · <a id="linkWhats" href="#" target="_blank" rel="noopener">Suporte no WhatsApp</a>
+</footer>
+
+<script src="config.js"></script>
+<script>
+const C = window.QR_CONFIG;
+document.getElementById('preco').textContent = C.PRECO;
+document.getElementById('nomeRodape').textContent = C.NOME;
+document.getElementById('linkWhats').href = 'https://wa.me/' + C.WHATSAPP;
+
+const msg = document.getElementById('msg');
+const fCriar = document.getElementById('formCriar');
+const fEsq = document.getElementById('formEsqueci');
+const abaC = document.getElementById('abaCriar');
+const abaE = document.getElementById('abaEsqueci');
+
+function mostrar(aba) {
+  const criar = aba === 'criar';
+  fCriar.classList.toggle('oculto', !criar);
+  fEsq.classList.toggle('oculto', criar);
+  abaC.classList.toggle('ativa', criar);
+  abaE.classList.toggle('ativa', !criar);
+  msg.textContent = ''; msg.className = 'msg';
+}
+abaC.onclick = () => mostrar('criar');
+abaE.onclick = () => mostrar('esqueci');
+
+async function api(dados) {
+  const r = await fetch(C.API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados) });
+  return r.json();
+}
+
+async function enviar(form, dados) {
+  const btn = form.querySelector('button[type=submit]');
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Enviando...';
+  try {
+    const r = await api(dados);
+    msg.className = 'msg ' + (r.ok ? 'ok' : 'erro');
+    msg.textContent = r.ok ? (r.mensagem || 'Pronto!') : (r.erro || 'Erro, tente de novo.');
+    if (r.ok) {
+      form.reset();
+      try { localStorage.setItem('qr_email', dados.email); } catch (e) {}
+      msg.innerHTML += ' <a href="painel.html">Ir para o painel →</a>';
+    }
+  } catch (e) {
+    msg.className = 'msg erro'; msg.textContent = 'Sem conexão com o servidor. Tente de novo.';
+  }
+  btn.disabled = false;
+}
+
+fCriar.onsubmit = (e) => {
+  e.preventDefault();
+  enviar(fCriar, { acao: 'criar_conta', nome: nome.value.trim(), email: email.value.trim(), whatsapp: whats.value.replace(/\D/g, '') });
+};
+fEsq.onsubmit = (e) => {
+  e.preventDefault();
+  enviar(fEsq, { acao: 'reenviar_chave', email: email2.value.trim() });
+};
+</script>
+</body>
+</html>

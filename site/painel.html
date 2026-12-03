@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel — QR Dinâmico</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+.login{max-width:400px;margin:50px auto}
+.barra{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.barra h2{margin:0}
+.aviso{border-radius:12px;padding:12px 16px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:15px}
+.aviso.teste{background:#eff6ff;border:1px solid #bfdbfe}
+.aviso.fim{background:#fef2f2;border:1px solid #fecaca}
+.aviso.ativo{background:#f0fdf4;border:1px solid #bbf7d0}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.qr{display:flex;flex-direction:column;gap:10px}
+.qr .cab{display:flex;gap:14px;align-items:flex-start}
+.qr canvas{width:96px;height:96px;border:1px solid var(--borda);border-radius:8px;flex:none;background:#fff}
+.qr h3{margin:0 0 4px;font-size:16px;word-break:break-word}
+.qr .link{font-size:13px;font-family:ui-monospace,monospace;color:var(--cor);word-break:break-all}
+.qr .dest{font-size:13px;color:var(--cinza);word-break:break-all;margin-top:2px}
+.qr .num{display:flex;gap:16px;font-size:14px}
+.qr .num b{font-size:18px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:#f3f4f6;color:var(--cinza);margin-left:4px;vertical-align:middle}
+.tag.off{background:#fef2f2;color:var(--erro)}
+.acoes{display:flex;gap:6px;flex-wrap:wrap}
+.vazio{text-align:center;padding:40px 20px}
+.graf{display:flex;align-items:flex-end;gap:2px;height:120px;margin:14px 0 4px;border-bottom:1px solid var(--borda)}
+.graf div{flex:1;background:var(--cor);border-radius:3px 3px 0 0;min-height:1px}
+.graf-leg{display:flex;justify-content:space-between;font-size:12px;color:var(--cinza)}
+.ap{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f3f4f6;font-size:14px}
+</style>
+</head>
+<body>
+<div class="topo"><div class="in">
+  <a class="marca" href="index.html"><span>QR</span> Dinâmico</a>
+  <button id="btnSair" class="btn sec peq oculto" type="button">Sair</button>
+</div></div>
+
+<!-- LOGIN -->
+<div id="telaLogin" class="wrap oculto">
+  <div class="card login">
+    <h2 style="margin-top:0">Entrar</h2>
+    <form id="formLogin">
+      <label for="lEmail">E-mail</label>
+      <input id="lEmail" type="email" required autocomplete="email">
+      <label for="lChave">Chave de acesso</label>
+      <input id="lChave" required autocomplete="current-password" style="text-transform:uppercase;letter-spacing:2px">
+      <div class="linha-btn"><button class="btn" style="width:100%" type="submit">Entrar</button></div>
+    </form>
+    <div id="lMsg" class="msg" role="status"></div>
+    <p class="muted" style="margin-bottom:0">Não tem conta ou perdeu a chave? <a href="index.html#cadastro">Clique aqui</a>.</p>
+  </div>
+</div>
+
+<!-- PAINEL -->
+<div id="telaPainel" class="wrap oculto">
+  <div id="aviso" class="aviso oculto"></div>
+  <div class="barra">
+    <h2>Meus QR codes</h2>
+    <button id="btnNovo" class="btn" type="button">+ Novo QR code</button>
+  </div>
+  <div id="lista" class="lista"></div>
+</div>
+
+<!-- MODAL CRIAR/EDITAR -->
+<div id="mEditar" class="modal-fundo oculto">
+  <div class="modal">
+    <h3 id="mTitulo">Novo QR code</h3>
+    <form id="formQr">
+      <label for="qNome">Nome (só para você identificar)</label>
+      <input id="qNome" maxlength="80" placeholder="Ex.: Panfleto da promoção">
+      <label for="qDestino">Para onde o QR leva</label>
+      <input id="qDestino" required placeholder="https://seusite.com.br">
+      <p class="muted" style="font-size:13px;margin:6px 0 0">Dica para WhatsApp: https://wa.me/5567999999999</p>
+      <div id="qAtivoBox" class="oculto" style="margin-top:12px">
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input id="qAtivo" type="checkbox" style="width:auto"> QR ativo</label>
+      </div>
+      <div class="linha-btn">
+        <button class="btn" type="submit">Salvar</button>
+        <button class="btn sec" type="button" data-fechar>Cancelar</button>
+      </div>
+      <div id="qMsg" class="msg" role="status"></div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL ESTATÍSTICAS -->
+<div id="mStats" class="modal-fundo oculto">
+  <div class="modal">
+    <h3 id="sTitulo">Leituras</h3>
+    <div id="sCorpo" class="muted">Carregando...</div>
+    <div class="linha-btn"><button class="btn sec" type="button" data-fechar>Fechar</button></div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="qrcode.js"></script>
+<script>
+const C = window.QR_CONFIG;
+const $ = (id) => document.getElementById(id);
+let sessao = null;     // { email, chave }
+let qrs = [];
+let editandoId = null;
+
+function guardar(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+function ler(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function linkDe(q) { return C.LINK_BASE + q.codigo; }
+
+async function api(dados) {
+  const corpo = Object.assign({}, dados, sessao || {});
+  const r = await fetch(C.API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  const j = await r.json();
+  if (j && j.sair && sessao) sair();
+  return j;
+}
+
+// ---------- QR ----------
+function gerarQr(texto) {
+  const q = qrcode(0, 'M');
+  q.addData(texto);
+  q.make();
+  return q;
+}
+function desenhar(canvas, texto, tamanho) {
+  const q = gerarQr(texto);
+  const n = q.getModuleCount(), margem = 4;
+  const cel = Math.max(1, Math.floor(tamanho / (n + margem * 2)));
+  const total = cel * (n + margem * 2);
+  canvas.width = total; canvas.height = total;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, total, total);
+  ctx.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+    if (q.isDark(r, c)) ctx.fillRect((c + margem) * cel, (r + margem) * cel, cel, cel);
+}
+function nomeArquivo(q) { return 'qr-' + (q.nome || q.codigo).normalize('NFD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase(); }
+function baixarPng(q) {
+  const cv = document.createElement('canvas');
+  desenhar(cv, linkDe(q), 1200);
+  const a = document.createElement('a');
+  a.download = nomeArquivo(q) + '.png';
+  a.href = cv.toDataURL('image/png');
+  a.click();
+}
+function baixarSvg(q) {
+  const g = gerarQr(linkDe(q));
+  const n = g.getModuleCount(), m = 4, t = n + m * 2;
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (g.isDark(r, c)) d += `M${c + m} ${r + m}h1v1h-1z`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  const a = document.createElement('a');
+  a.download = nomeArquivo(q) + '.svg';
+  a.href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------- Telas ----------
+function telaLogin() {
+  $('telaLogin').classList.remove('oculto');
+  $('telaPainel').classList.add('oculto');
+  $('btnSair').classList.add('oculto');
+  $('lEmail').value = ler('qr_email') || '';
+}
+function telaPainel() {
+  $('telaLogin').classList.add('oculto');
+  $('telaPainel').classList.remove('oculto');
+  $('btnSair').classList.remove('oculto');
+}
+function sair() {
+  sessao = null; guardar('qr_chave', null);
+  telaLogin();
+}
+$('btnSair').onclick = sair;
+
+$('formLogin').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button'); btn.disabled = true;
+  $('lMsg').className = 'msg'; $('lMsg').textContent = 'Entrando...';
+  sessao = { email: $('lEmail').value.trim().toLowerCase(), chave: $('lChave').value.trim().toUpperCase() };
+  try {
+    const r = await api({ acao: 'login' });
+    if (r.ok) {
+      guardar('qr_email', sessao.email); guardar('qr_chave', sessao.chave);
+      $('lMsg').textContent = '';
+      telaPainel(); carregar();
+    } else {
+      sessao = null;
+      $('lMsg').className = 'msg erro'; $('lMsg').textContent = r.erro || 'Não foi possível entrar.';
+    }
+  } catch (err) {
+    sessao = null;
+    $('lMsg').className = 'msg erro'; $('lMsg').textContent = 'Sem conexão com o servidor.';
+  }
+  btn.disabled = false;
+};
+
+// ---------- Plano ----------
+function mostrarPlano(conta) {
+  const av = $('aviso');
+  av.classList.remove('oculto', 'teste', 'fim', 'ativo');
+  const btnAssinar = `<button class="btn peq" type="button" id="btnAssinar">Assinar por ${esc(C.PRECO)}/mês</button>`;
+  if (conta.plano === 'ativo' && conta.ativa) {
+    av.classList.add('ativo');
+    av.innerHTML = `<span>Assinatura ativa. Obrigado!</span>`;
+  } else if (conta.ativa && conta.teste_ate) {
+    const dias = Math.max(0, Math.ceil((new Date(conta.teste_ate) - new Date()) / 86400000));
+    av.classList.add('teste');
+    av.innerHTML = `<span>Teste grátis: <b>${dias} dia${dias === 1 ? '' : 's'}</b> restante${dias === 1 ? '' : 's'}. Depois disso seus QR codes param de funcionar até você assinar.</span>${btnAssinar}`;
+  } else {
+    av.classList.add('fim');
+    av.innerHTML = `<span><b>Seus QR codes estão pausados.</b> Assine para eles voltarem a funcionar na hora, sem reimprimir.</span>${btnAssinar}`;
+  }
+  const b = $('btnAssinar');
+  if (b) b.onclick = assinar;
+}
+async function assinar(e) {
+  const b = e.target; b.disabled = true; b.textContent = 'Abrindo pagamento...';
+  try {
+    const r = await api({ acao: 'assinar' });
+    if (r.ok && r.link) { location.href = r.link; return; }
+    alert(r.erro || 'Não foi possível abrir o pagamento.');
+  } catch (err) { alert('Sem conexão com o servidor.'); }
+  b.disabled = false; b.textContent = `Assinar por ${C.PRECO}/mês`;
+}
+
+// ---------- Lista ----------
+async function carregar() {
+  $('lista').innerHTML = '<p class="muted">Carregando...</p>';
+  try {
+    const r = await api({ acao: 'listar' });
+    if (!r.ok) { $('lista').innerHTML = `<p class="msg erro">${esc(r.erro)}</p>`; return; }
+    qrs = r.qrs || [];
+    mostrarPlano(r.conta);
+    render();
+  } catch (e) {
+    $('lista').innerHTML = '<p class="msg erro">Sem conexão com o servidor. Recarregue a página.</p>';
+  }
+}
+
+function render() {
+  const el = $('lista');
+  if (!qrs.length) {
+    el.innerHTML = `<div class="card vazio" style="grid-column:1/-1"><h3 style="margin-top:0">Você ainda não tem QR codes</h3><p class="muted">Crie o primeiro e escolha para onde ele leva. Você pode mudar o destino quando quiser.</p><button class="btn" type="button" onclick="abrirEditar()">+ Criar meu primeiro QR</button></div>`;
+    return;
+  }
+  el.innerHTML = qrs.map((q, i) => `
+    <div class="card qr">
+      <div class="cab">
+        <canvas data-i="${i}" aria-label="QR code"></canvas>
+        <div style="min-width:0">
+          <h3>${esc(q.nome || 'Sem nome')}${q.ativo ? '' : '<span class="tag off">desativado</span>'}</h3>
+          <div class="link">${esc(linkDe(q))}</div>
+          <div class="dest">→ ${esc(q.destino)}</div>
+        </div>
+      </div>
+      <div class="num"><span><b>${q.cliques}</b> leituras</span><span><b>${q.cliques_7d}</b> nos últimos 7 dias</span></div>
+      <div class="acoes">
+        <button class="btn peq" type="button" data-a="editar" data-i="${i}">Editar destino</button>
+        <button class="btn sec peq" type="button" data-a="png" data-i="${i}">PNG</button>
+        <button class="btn sec peq" type="button" data-a="svg" data-i="${i}">SVG</button>
+        <button class="btn sec peq" type="button" data-a="stats" data-i="${i}">Leituras</button>
+        <button class="btn sec peq" type="button" data-a="copiar" data-i="${i}">Copiar link</button>
+        <button class="btn perigo peq" type="button" data-a="excluir" data-i="${i}">Excluir</button>
+      </div>
+    </div>`).join('');
+  el.querySelectorAll('canvas').forEach(cv => desenhar(cv, linkDe(qrs[cv.dataset.i]), 300));
+}
+
+$('lista').onclick = async (e) => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const q = qrs[b.dataset.i];
+  const a = b.dataset.a;
+  if (a === 'editar') abrirEditar(q);
+  if (a === 'png') baixarPng(q);
+  if (a === 'svg') baixarSvg(q);
+  if (a === 'stats') abrirStats(q);
+  if (a === 'copiar') {
+    try { await navigator.clipboard.writeText(linkDe(q)); b.textContent = 'Copiado!'; }
+    catch (err) { prompt('Copie o link:', linkDe(q)); }
+    setTimeout(() => b.textContent = 'Copiar link', 1500);
+  }
+  if (a === 'excluir') {
+    if (!confirm(`Excluir "${q.nome || q.codigo}"?\n\nQuem escanear esse QR impresso vai ver "QR não disponível". Isso não pode ser desfeito.`)) return;
+    b.disabled = true;
+    const r = await api({ acao: 'excluir', id: q.id });
+    if (r.ok) carregar(); else { alert(r.erro || 'Erro ao excluir.'); b.disabled = false; }
+  }
+};
+
+// ---------- Modal editar ----------
+function abrirEditar(q) {
+  editandoId = q ? q.id : null;
+  $('mTitulo').textContent = q ? 'Editar QR code' : 'Novo QR code';
+  $('qNome').value = q ? (q.nome || '') : '';
+  $('qDestino').value = q ? q.destino : '';
+  $('qAtivoBox').classList.toggle('oculto', !q);
+  $('qAtivo').checked = q ? q.ativo : true;
+  $('qMsg').textContent = ''; $('qMsg').className = 'msg';
+  $('mEditar').classList.remove('oculto');
+  setTimeout(() => $('qDestino').focus(), 50);
+}
+$('btnNovo').onclick = () => abrirEditar();
+
+$('formQr').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+  $('qMsg').className = 'msg'; $('qMsg').textContent = 'Salvando...';
+  const dados = { nome: $('qNome').value.trim(), destino: $('qDestino').value.trim() };
+  if (editandoId) { dados.acao = 'editar'; dados.id = editandoId; dados.ativo = $('qAtivo').checked; }
+  else dados.acao = 'criar';
+  try {
+    const r = await api(dados);
+    if (r.ok) { $('mEditar').classList.add('oculto'); carregar(); }
+    else { $('qMsg').className = 'msg erro'; $('qMsg').textContent = r.erro || 'Erro ao salvar.'; }
+  } catch (err) { $('qMsg').className = 'msg erro'; $('qMsg').textContent = 'Sem conexão com o servidor.'; }
+  btn.disabled = false;
+};
+
+// ---------- Modal estatísticas ----------
+async function abrirStats(q) {
+  $('sTitulo').textContent = 'Leituras — ' + (q.nome || q.codigo);
+  $('sCorpo').innerHTML = '<p class="muted">Carregando...</p>';
+  $('mStats').classList.remove('oculto');
+  try {
+    const r = await api({ acao: 'stats', id: q.id });
+    if (!r.ok) { $('sCorpo').innerHTML = `<p class="msg erro">${esc(r.erro)}</p>`; return; }
+    const dias = r.por_dia || [];
+    const max = Math.max(1, ...dias.map(d => d.cliques));
+    const soma30 = dias.reduce((s, d) => s + d.cliques, 0);
+    const fmt = (d) => d.split('-').reverse().slice(0, 2).join('/');
+    $('sCorpo').innerHTML = `
+      <p style="margin:6px 0"><b style="font-size:22px">${r.total}</b> leituras no total · <b>${soma30}</b> nos últimos 30 dias</p>
+      <div class="graf">${dias.map(d => `<div title="${fmt(d.dia)}: ${d.cliques}" style="height:${(d.cliques / max) * 100}%"></div>`).join('')}</div>
+      <div class="graf-leg"><span>${dias.length ? fmt(dias[0].dia) : ''}</span><span>hoje</span></div>
+      <h4 style="margin:18px 0 6px">Aparelhos</h4>
+      ${(r.por_aparelho || []).length ? r.por_aparelho.map(a => `<div class="ap"><span>${esc(a.aparelho)}</span><b>${a.cliques}</b></div>`).join('') : '<p class="muted">Nenhuma leitura ainda.</p>'}`;
+  } catch (e) { $('sCorpo').innerHTML = '<p class="msg erro">Sem conexão com o servidor.</p>'; }
+}
+
+// fechar modais
+document.querySelectorAll('.modal-fundo').forEach(m => {
+  m.addEventListener('click', (e) => { if (e.target === m || e.target.hasAttribute('data-fechar')) m.classList.add('oculto'); });
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.modal-fundo').forEach(m => m.classList.add('oculto')); });
+
+// ---------- Início ----------
+(async function () {
+  const em = ler('qr_email'), ch = ler('qr_chave');
+  if (em && ch) {
+    sessao = { email: em, chave: ch };
+    telaPainel();
+    await carregar();
+    if (!sessao) telaLogin();
+  } else telaLogin();
+})();
+</script>
+</body>
+</html>

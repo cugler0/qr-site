@@ -59,7 +59,7 @@ footer{text-align:center;color:var(--cinza);font-size:13px;padding:30px 20px;lin
 <div id="telaPainel" class="wrap oculto">
   <div id="aviso" class="aviso oculto"></div>
   <div class="barra">
-    <h2>Meus QR codes</h2>
+    <h2>Meus QR codes <span id="contador" class="muted" style="font-size:15px;font-weight:400"></span></h2>
     <button id="btnNovo" class="btn" type="button">+ Novo QR code</button>
   </div>
   <div id="lista" class="lista"></div>
@@ -312,6 +312,7 @@ async function carregar() {
     if (!r.ok) { $('lista').innerHTML = `<p class="msg erro">${esc(r.erro)}</p>`; return; }
     qrs = r.qrs || [];
     mostrarPlano(r.conta);
+    $('contador').textContent = `(${qrs.length} de ${r.conta.limite_qr || 20})`;
     render();
   } catch (e) {
     $('lista').innerHTML = '<p class="msg erro">Sem conexão com o servidor. Recarregue a página.</p>';

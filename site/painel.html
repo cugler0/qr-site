@@ -95,6 +95,20 @@
   </div>
 </div>
 
+<!-- MODAL PIX -->
+<div id="mPix" class="modal-fundo oculto">
+  <div class="modal" style="text-align:center">
+    <h3>Pagar com Pix</h3>
+    <p class="muted" style="margin:0">30 dias de acesso · <b id="pixValor"></b></p>
+    <img id="pixImg" alt="QR code Pix" style="width:220px;height:220px;margin:14px auto;display:block">
+    <input id="pixCopia" readonly style="font-size:12px">
+    <div class="linha-btn" style="justify-content:center"><button id="btnCopiarPix" class="btn" type="button">Copiar código Pix</button></div>
+    <div id="pixStatus" class="msg" role="status"></div>
+    <p class="muted" style="font-size:13px">A confirmação é automática. Pode deixar esta janela aberta.</p>
+    <div class="linha-btn" style="justify-content:center"><button class="btn sec" type="button" data-fechar>Fechar</button></div>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script>
@@ -199,33 +213,80 @@ $('formLogin').onsubmit = async (e) => {
 };
 
 // ---------- Plano ----------
+let contaAtual = null;
+function dataBR(iso) { return new Date(iso).toLocaleDateString('pt-BR'); }
 function mostrarPlano(conta) {
+  contaAtual = conta;
   const av = $('aviso');
   av.classList.remove('oculto', 'teste', 'fim', 'ativo');
-  const btnAssinar = `<button class="btn peq" type="button" id="btnAssinar">Assinar por ${esc(C.PRECO)}/mês</button>`;
-  if (conta.plano === 'ativo' && conta.ativa) {
+  const botoes = `<span class="acoes"><button class="btn peq" type="button" data-pg="pix">Pagar com Pix (30 dias)</button><button class="btn sec peq" type="button" data-pg="cartao">Assinar no cartão</button></span>`;
+  const pixAte = conta.pago_ate && new Date(conta.pago_ate) > new Date();
+  if (conta.cartao) {
     av.classList.add('ativo');
-    av.innerHTML = `<span>Assinatura ativa. Obrigado!</span>`;
+    av.innerHTML = `<span>Assinatura no cartão ativa (${esc(C.PRECO)}/mês).</span>`;
+  } else if (pixAte) {
+    const dias = Math.ceil((new Date(conta.pago_ate) - new Date()) / 86400000);
+    av.classList.add(dias <= 5 ? 'teste' : 'ativo');
+    av.innerHTML = `<span>Plano pago até <b>${dataBR(conta.pago_ate)}</b>${dias <= 5 ? ' — renove para seus QR codes não pararem' : ''}.</span>${botoes}`;
   } else if (conta.ativa && conta.teste_ate) {
     const dias = Math.max(0, Math.ceil((new Date(conta.teste_ate) - new Date()) / 86400000));
     av.classList.add('teste');
-    av.innerHTML = `<span>Teste grátis: <b>${dias} dia${dias === 1 ? '' : 's'}</b> restante${dias === 1 ? '' : 's'}. Depois disso seus QR codes param de funcionar até você assinar.</span>${btnAssinar}`;
+    av.innerHTML = `<span>Teste grátis: <b>${dias} dia${dias === 1 ? '' : 's'}</b> restante${dias === 1 ? '' : 's'}. Depois disso seus QR codes param de funcionar até você pagar (${esc(C.PRECO)}/mês).</span>${botoes}`;
   } else {
     av.classList.add('fim');
-    av.innerHTML = `<span><b>Seus QR codes estão pausados.</b> Assine para eles voltarem a funcionar na hora, sem reimprimir.</span>${btnAssinar}`;
+    av.innerHTML = `<span><b>Seus QR codes estão pausados.</b> Pague ${esc(C.PRECO)} para eles voltarem a funcionar na hora, sem reimprimir.</span>${botoes}`;
   }
-  const b = $('btnAssinar');
-  if (b) b.onclick = assinar;
+  av.querySelectorAll('[data-pg]').forEach(b => b.onclick = b.dataset.pg === 'pix' ? pagarPix : assinar);
 }
 async function assinar(e) {
-  const b = e.target; b.disabled = true; b.textContent = 'Abrindo pagamento...';
+  const b = e.target, txt = b.textContent; b.disabled = true; b.textContent = 'Abrindo pagamento...';
   try {
     const r = await api({ acao: 'assinar' });
     if (r.ok && r.link) { location.href = r.link; return; }
     alert(r.erro || 'Não foi possível abrir o pagamento.');
   } catch (err) { alert('Sem conexão com o servidor.'); }
-  b.disabled = false; b.textContent = `Assinar por ${C.PRECO}/mês`;
+  b.disabled = false; b.textContent = txt;
 }
+
+// ---------- Pix ----------
+let pixTimer = null;
+async function pagarPix(e) {
+  const b = e.target, txt = b.textContent; b.disabled = true; b.textContent = 'Gerando Pix...';
+  try {
+    const r = await api({ acao: 'pix' });
+    if (!r.ok) { alert(r.erro || 'Não foi possível gerar o Pix.'); }
+    else {
+      $('pixImg').src = 'data:image/png;base64,' + r.pix_img;
+      $('pixCopia').value = r.pix_copia;
+      $('pixValor').textContent = Number(r.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+      $('pixStatus').className = 'msg'; $('pixStatus').textContent = 'Aguardando pagamento...';
+      $('mPix').classList.remove('oculto');
+      esperarPix(contaAtual ? contaAtual.pago_ate : null);
+    }
+  } catch (err) { alert('Sem conexão com o servidor.'); }
+  b.disabled = false; b.textContent = txt;
+}
+function esperarPix(antes) {
+  clearInterval(pixTimer);
+  let voltas = 0;
+  pixTimer = setInterval(async () => {
+    if ($('mPix').classList.contains('oculto') || ++voltas > 180) { clearInterval(pixTimer); return; }
+    try {
+      const r = await api({ acao: 'login' });
+      if (r.ok && r.conta.pago_ate && r.conta.pago_ate !== antes) {
+        clearInterval(pixTimer);
+        $('pixStatus').className = 'msg ok';
+        $('pixStatus').textContent = 'Pagamento confirmado! Plano liberado até ' + dataBR(r.conta.pago_ate) + '.';
+        carregar();
+      }
+    } catch (err) {}
+  }, 5000);
+}
+$('btnCopiarPix').onclick = async () => {
+  try { await navigator.clipboard.writeText($('pixCopia').value); $('btnCopiarPix').textContent = 'Copiado!'; }
+  catch (e) { $('pixCopia').select(); document.execCommand('copy'); $('btnCopiarPix').textContent = 'Copiado!'; }
+  setTimeout(() => $('btnCopiarPix').textContent = 'Copiar código Pix', 1500);
+};
 
 // ---------- Lista ----------
 async function carregar() {
